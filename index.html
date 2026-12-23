@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Urban Brew N Bakes — Kitchen POS (Staff Only)</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--navy:#0e1d33;--navy2:#13263f;--blue:#1f8fff;--blue2:#0f7ae5;--bg:#f7f3ea;--card:#fff;--ink:#1c2430;--muted:#7a8191;--line:#e7e0d2;--green:#159947;--red:#d92d20;--amber:#b54708}
+  html,body{height:100dvh;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  button{font-family:inherit;cursor:pointer} input,select{font-family:inherit}
+  .hidden{display:none!important}
+  #loginView{height:100dvh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--navy) 0%,#1a3355 60%,#3e2212 130%);padding:20px}
+  .login-card{width:100%;max-width:380px;background:#fff;border-radius:22px;padding:34px 30px;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+  .login-logo{width:56px;height:56px;border-radius:16px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 14px}
+  .login-card h1{text-align:center;font-size:21px;font-weight:800}
+  .login-card .sub{text-align:center;color:var(--muted);font-size:12.5px;margin:5px 0 4px}
+  .staff-tag{text-align:center;color:var(--red);font-weight:800;font-size:11px;letter-spacing:2px;text-transform:uppercase}
+  .login-card input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:13px 15px;font-size:15px;margin-top:12px;outline:none}
+  .login-card input:focus{border-color:var(--blue)}
+  #loginError{color:var(--red);font-size:12.5px;min-height:18px;margin-top:8px}
+  .login-btn{width:100%;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:800}
+  .login-btn:hover{background:var(--blue2)}
+  #app{height:100dvh;display:flex;overflow:hidden}
+  #sidebar{width:228px;flex:0 0 228px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#c9d6e8;display:flex;flex-direction:column;padding:20px 14px 16px;overflow-y:auto}
+  .brand{display:flex;gap:11px;align-items:center;padding:2px 8px 20px}
+  .brand-icon{width:42px;height:42px;border-radius:12px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 42px}
+  .brand h1{color:#fff;font-size:16.5px;font-weight:800;line-height:1.15}
+  .brand p{font-size:10.5px;color:#8fa6c2;margin-top:2px}
+  .menu-label{font-size:10px;font-weight:800;letter-spacing:2px;color:#6f87a5;padding:8px 10px}
+  .nav-item{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:#c9d6e8;font-size:14px;font-weight:600;padding:12px;border-radius:10px;text-align:left;margin-bottom:3px}
+  .nav-item i{width:18px;text-align:center;font-size:15px}
+  .nav-item:hover{background:rgba(255,255,255,.07);color:#fff}
+  .nav-item.active{background:var(--blue);color:#fff;box-shadow:0 8px 20px rgba(31,143,255,.35)}
+  .nav-badge{margin-left:auto;background:#ff5a4e;color:#fff;font-size:10.5px;font-weight:800;min-width:20px;height:20px;border-radius:99px;display:flex;align-items:center;justify-content:center;padding:0 6px}
+  .nav-item.active .nav-badge{background:#fff;color:var(--blue2)}
+  .side-foot{margin-top:auto;padding-top:18px}
+  .admin-row{display:flex;gap:10px;align-items:center;padding:10px 8px}
+  .avatar{width:36px;height:36px;border-radius:50%;background:#2b4a73;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:0 0 36px}
+  .admin-row b{color:#fff;font-size:13.5px;display:block}
+  .admin-row span{font-size:11px;color:#8fa6c2;display:block;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .signout{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#dbe7f5;border-radius:10px;padding:11px;font-weight:700;font-size:13.5px}
+  #main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+  .page{flex:1;overflow-y:auto;padding:22px 26px 34px}
+  .page-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .page-head h2{font-size:23px;font-weight:800}
+  .page-head p{color:var(--muted);font-size:13px;margin-top:3px}
+  .search{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:11px 18px;font-size:13.5px;min-width:240px;outline:none}
+  .search:focus{border-color:var(--blue)}
+  #posLayout{display:flex;gap:20px;align-items:flex-start}
+  #posLeft{flex:1;min-width:0}
+  .cat-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+  .cat-row::-webkit-scrollbar{display:none}
+  .cat-pill{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;color:var(--muted);border-radius:99px;padding:8px 15px;font-size:12.5px;font-weight:700}
+  .cat-pill.active{background:var(--navy);border-color:var(--navy);color:#fff}
+  #posGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px}
+  .pos-card{background:var(--card);border:1.5px solid #eee5d4;border-radius:14px;padding:16px;min-height:118px;display:flex;flex-direction:column;transition:.15s}
+  .pos-card:hover{border-color:var(--blue);box-shadow:0 10px 24px rgba(14,29,51,.09)}
+  .pos-card.soldout{opacity:.55}
+  .diet{display:inline-flex;width:15px;height:15px;border:1.8px solid var(--green);border-radius:3px;align-items:center;justify-content:center;margin-right:6px;vertical-align:-2px}
+  .diet::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .diet.nonveg{border-color:#b42318}.diet.nonveg::after{background:#b42318;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+  .pos-name{font-size:14.5px;font-weight:700;line-height:1.3}
+  .pos-cat{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-top:4px}
+  .pos-price{font-size:14px;font-weight:600;margin-top:auto;padding-top:12px}
+  .add-btn{background:none;border:0;color:var(--blue2);font-size:13px;font-weight:700;padding:7px 0 0;text-align:left}
+  .add-btn:disabled{color:var(--red);cursor:not-allowed}
+  .qty-row{display:flex;align-items:center;gap:12px;padding-top:7px}
+  .qty-btn{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:800;color:var(--blue2)}
+  .qty-num{font-weight:800;font-size:14px;min-width:16px;text-align:center}
+  #cartPanel{width:348px;flex:0 0 348px;background:#fff;border:1.5px solid #eee5d4;border-radius:18px;padding:22px;position:sticky;top:0;max-height:calc(100dvh - 130px);overflow-y:auto}
+  .cart-empty{text-align:center;padding:16px 0 8px;color:var(--muted)}
+  .cart-empty i{font-size:34px;color:#c8cfdb}
+  .cart-empty b{display:block;color:var(--ink);font-size:15.5px;margin:12px 0 4px}
+  .cart-empty span{font-size:12.5px}
+  .type-row{display:flex;background:#f1ebdd;border-radius:12px;padding:4px;margin-bottom:14px}
+  .type-btn{flex:1;border:0;background:none;padding:10px;border-radius:9px;font-weight:800;font-size:13px;color:var(--muted)}
+  .type-btn.active{background:var(--navy);color:#fff}
+  .cart-field{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;font-size:13.5px;margin-bottom:10px;outline:none;background:#fff}
+  .cart-line{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #f2ecdf}
+  .cart-line .nm{flex:1;min-width:0}.cart-line .nm b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cart-line .nm span{font-size:12px;color:var(--muted)}
+  .cart-line .amt{font-weight:800;font-size:13.5px;min-width:58px;text-align:right}
+  .mini-qty{display:flex;align-items:center;gap:7px}.mini-qty button{width:24px;height:24px;border-radius:7px;border:1.5px solid var(--line);background:#fff;font-weight:800;color:var(--blue2)}
+  .bill-row{display:flex;justify-content:space-between;font-size:13.5px;color:#475467;padding:5px 0}
+  .bill-total{display:flex;justify-content:space-between;font-size:16.5px;font-weight:800;padding:12px 0 4px}
+  .pay-label{font-size:12px;font-weight:800;margin:14px 0 6px}
+  .pay-note{font-size:12px;color:var(--muted);line-height:1.5}
+  .pay-row{display:flex;gap:8px;margin:9px 0 4px}
+  .pay-btn{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px;font-weight:800;font-size:12.5px;color:var(--muted)}
+  .pay-btn.active{border-color:var(--green);color:var(--green);background:#eafaf0}
+  .place-btn{width:100%;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:15px;font-size:14.5px;font-weight:800;margin-top:14px}
+  .place-btn:hover{background:var(--blue2)} .place-btn:disabled{opacity:.45;cursor:not-allowed}
+  .fine{font-size:11px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.5}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+  .stat{background:#fff;border:1.5px solid #eee5d4;border-radius:16px;padding:18px}
+  .stat span{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+  .stat b{display:block;font-size:27px;font-weight:800;margin-top:7px}
+  .stat p{font-size:12px;color:var(--muted);margin-top:3px}
+  .panel{background:#fff;border:1.5px solid #eee5d4;border-radius:16px;padding:18px;margin-bottom:16px}
+  .panel h3{font-size:15.5px;font-weight:800;margin-bottom:12px}
+  .order-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+  .order-card{background:#fff;border:1.5px solid #eee5d4;border-radius:15px;padding:16px}
+  .order-top{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #f2ecdf;padding-bottom:10px;margin-bottom:9px}
+  .table-tag{background:var(--navy);color:#fff;font-weight:800;font-size:13px;padding:5px 11px;border-radius:8px}
+  .status{font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:99px;text-transform:uppercase;letter-spacing:.6px}
+  .st-received{background:#e0efff;color:#075fb8}.st-preparing{background:#fef0c7;color:var(--amber)}
+  .st-ready{background:#d3f8df;color:#067647}.st-completed{background:#eaecf0;color:#667085}
+  .order-meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:8px}
+  .cust-line{font-size:12.5px;background:#faf6ec;border-radius:9px;padding:7px 10px;margin-bottom:9px}
+  .order-items{list-style:none;font-size:13.5px}.order-items li{display:flex;justify-content:space-between;padding:3px 0}
+  .order-note{font-size:12px;color:var(--amber);background:#fffaeb;border-radius:9px;padding:7px 10px;margin-top:8px}
+  .order-total{display:flex;justify-content:space-between;font-weight:800;border-top:1px solid #f2ecdf;margin-top:10px;padding-top:10px;font-size:14.5px}
+  .advance-btn{width:100%;background:var(--blue);color:#fff;border:0;border-radius:11px;padding:12px;font-weight:800;font-size:13.5px;margin-top:12px}
+  .empty-box{text-align:center;color:var(--muted);background:#fff;border:1.5px dashed var(--line);border-radius:16px;padding:44px 20px;font-size:14px;grid-column:1/-1}
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap}
+  .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+  .kcol{background:#efe9da;border-radius:16px;padding:14px;min-height:220px}
+  .kcol h3{font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between}
+  .kcol .order-card{margin-bottom:12px}
+  .table-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+  .table-card{background:#fff;border:1.5px solid #eee5d4;border-radius:16px;padding:19px;text-align:left;width:100%}
+  .table-card:hover{border-color:var(--blue)}
+  .table-card b{font-size:19px;display:block}
+  .table-card .free{color:var(--green);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+  .table-card .busy{color:var(--amber);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px}
+  .table-card p{color:var(--muted);font-size:12.5px;margin-top:7px;line-height:1.55}
+  .menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:13px}
+  .menu-card{background:#fff;border:1.5px solid #eee5d4;border-radius:14px;padding:15px}
+  .menu-card.soldout{border-color:#f5c6c0;background:#fff8f7}
+  .stock-btn{border:0;border-radius:99px;padding:6px 12px;font-size:11px;font-weight:800;background:#d3f8df;color:#067647}
+  .stock-btn.out{background:#fee4e2;color:#b42318}
+  .price-row{display:flex;align-items:center;gap:8px;border-top:1px solid #f2ecdf;margin-top:12px;padding-top:12px}
+  .price-row input{width:96px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-weight:800;font-size:13.5px;outline:none}
+  .save-btn{margin-left:auto;background:var(--navy);color:#fff;border:0;border-radius:9px;padding:9px 17px;font-weight:800;font-size:12.5px}
+  .bar-row{display:flex;align-items:center;gap:12px;font-size:13px;padding:6px 0}
+  .bar-row .lbl{width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .bar-track{flex:1;height:10px;background:#f1ebdd;border-radius:99px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--blue);border-radius:99px}
+  .setting-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #f2ecdf;font-size:14px}
+  .setting-row p{color:var(--muted);font-size:12.5px;margin-top:3px;max-width:520px;line-height:1.55}
+  .setting-row input[type=number]{width:90px;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-weight:800;outline:none}
+  .btn{background:var(--navy);color:#fff;border:0;border-radius:11px;padding:11px 18px;font-weight:800;font-size:13px}
+  .btn.blue{background:var(--blue)} .btn.danger{background:#fff;color:var(--red);border:1.5px solid #f5c6c0}
+  #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-16px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:99px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:99;box-shadow:0 16px 36px rgba(0,0,0,.28);max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* ---- Orders Management (reference-photo style) ---- */
+  .live-dot{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#067647}
+  .live-dot::before{content:'';width:9px;height:9px;border-radius:50%;background:#12b76a;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+  .om-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .om-stat{background:linear-gradient(180deg,#fdf3e3,#fbeed7);border:1.5px solid #f3e2c2;border-radius:16px;padding:18px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 4px 14px rgba(120,80,20,.06)}
+  .om-stat .ic{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:#fff;color:#8a5a12;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 8px rgba(120,80,20,.10)}
+  .om-stat span{font-size:13.5px;font-weight:600;color:#5b4a2f}
+  .om-stat b{margin-left:auto;font-size:27px;font-weight:800;color:var(--ink)}
+  .om-toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .om-search{flex:1;min-width:220px;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:0 16px}
+  .om-search i{color:var(--muted);font-size:14px}
+  .om-search input{flex:1;border:0;outline:none;padding:13px 0;font-size:13.5px;background:none;min-width:0}
+  .om-select{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:600;color:#344054;outline:none;cursor:pointer}
+  .om-table-wrap{background:#fff;border:1.5px solid #eee5d4;border-radius:16px;overflow-x:auto;box-shadow:0 4px 14px rgba(120,80,20,.05)}
+  .om-table{width:100%;border-collapse:collapse;min-width:860px}
+  .om-table th{text-align:left;font-size:11px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#98a2b3;padding:15px 18px;border-bottom:1.5px solid #f2ecdf;background:#fffdf8;white-space:nowrap}
+  .om-table td{padding:15px 18px;border-bottom:1px solid #f7f1e3;font-size:13.5px;vertical-align:middle;white-space:nowrap}
+  .om-table tbody tr:hover{background:#fffaf0}
+  .om-table tbody tr:last-child td{border-bottom:0}
+  .om-id{font-weight:800}
+  .om-type{display:flex;align-items:center;gap:10px}
+  .om-type i{color:#b54708;font-size:15px;width:18px;text-align:center}
+  .om-type b{display:block;font-size:13.5px}
+  .om-type span{display:block;font-size:12px;color:var(--muted)}
+  .om-amt{font-weight:800}
+  .om-pay b{display:block;font-size:13.5px}
+  .om-pay span{display:block;font-size:12px;color:var(--muted)}
+  .om-pay .pending{color:var(--amber);font-weight:700}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px}
+  .pill-completed{background:#e6f7ec;color:#067647}
+  .pill-ready{background:#d3f8df;color:#067647}
+  .pill-preparing{background:#fef0c7;color:var(--amber)}
+  .pill-received{background:#e0efff;color:#075fb8}
+  .eye-btn{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:#475467;font-size:15px}
+  .eye-btn:hover{border-color:var(--blue);color:var(--blue2)}
+  .om-empty{text-align:center;color:var(--muted);padding:46px 20px;font-size:14px}
+  .om-empty i{font-size:30px;color:#d8cfba;display:block;margin-bottom:10px}
+  /* ---- Order Details modal ---- */
+  .modal-back{position:fixed;inset:0;background:rgba(20,26,38,.55);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
+  .modal-card{background:#fff;border-radius:20px;width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;padding:26px 28px;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+  .modal-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .modal-eyebrow{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#175cd3}
+  .modal-card h3{font-size:24px;font-weight:800;margin-top:5px}
+  .modal-sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .modal-x{width:38px;height:38px;flex:0 0 38px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:16px;color:#475467}
+  .od-date{background:#f8f9fb;border:1.5px solid #eef1f5;border-radius:13px;padding:14px 16px;margin:18px 0 12px;display:flex;gap:12px;align-items:center}
+  .od-date i{color:#98a2b3;font-size:17px}
+  .od-date span{display:block;font-size:10.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#98a2b3}
+  .od-date b{font-size:14.5px}
+  .od-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+  .od-meta .cell{background:#fffdf8;border:1.5px solid #f2ecdf;border-radius:12px;padding:11px 14px}
+  .od-meta .cell>span:first-child{display:block;font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#98a2b3;margin-bottom:3px}
+  .od-meta b{font-size:13.5px}
+  .od-items-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px}
+  .od-items-head b{font-size:15px}
+  .od-items-head span{font-size:12.5px;color:var(--muted)}
+  .od-items{border:1.5px solid #eef1f5;border-radius:13px;padding:6px 16px}
+  .od-item{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #f4f6f9}
+  .od-item:last-child{border-bottom:0}
+  .od-item b{font-size:14px;display:block}
+  .od-item span{font-size:12px;color:var(--muted)}
+  .od-item .amt{font-weight:700;font-size:14px;white-space:nowrap}
+  .od-bill{margin-top:14px}
+  .od-bill .row{display:flex;justify-content:space-between;font-size:13.5px;color:#475467;padding:4px 0}
+  .od-bill .total{display:flex;justify-content:space-between;font-size:17px;font-weight:800;color:var(--ink);padding-top:8px}
+  .od-pay-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+  .od-pay-actions .lbl{width:100%;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#98a2b3}
+  .pay-action{flex:1;min-width:150px;border:0;border-radius:11px;padding:12px;font-weight:800;font-size:13.5px;background:#067647;color:#fff}
+  .pay-action.upi{background:#175cd3}
+  .pay-action.undo{background:#fff;color:var(--red);border:1.5px solid #f5c6c0;flex:0 1 auto}
+  .od-status-btn{width:100%;background:var(--blue);color:#fff;border:0;border-radius:11px;padding:12px;font-weight:800;font-size:13.5px;margin-top:10px}
+  .modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:20px;margin-top:22px}
+  .close-details{background:none;border:0;font-size:13.5px;font-weight:700;color:#475467}
+  .print-btn{background:#1d2939;color:#fff;border:0;border-radius:11px;padding:13px 22px;font-size:13.5px;font-weight:800}
+  .print-btn:hover{background:#0e1d33}
+  /* ---- WhatsApp bill ---- */
+  .wa-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;box-sizing:border-box;background:#25d366;color:#06351a;border:0;border-radius:11px;padding:13px 18px;font-weight:800;font-size:14px;text-decoration:none;margin-top:14px;cursor:pointer}
+  .wa-btn:hover{background:#1eb85a}
+  .wa-btn i{font-size:18px}
+  .wa-phone-row{display:flex;gap:8px;margin-top:14px}
+  .wa-phone-row input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:11px;padding:12px;font-size:14px;font-weight:600;outline:none}
+  .wa-phone-row input:focus{border-color:#25d366}
+  .wa-phone-row .wa-btn{width:auto;margin-top:0;white-space:nowrap}
+  .wa-error{color:var(--red);font-size:13px;font-weight:700;margin-top:8px}
+  .wa-row-btn:hover{border-color:#25d366;color:#128c4a}
+  /* ---- Edit Order (verbal orders) ---- */
+  .om-actions{display:flex;gap:7px}
+  .edit-row-btn:hover{border-color:#b54708;color:#b54708}
+  .edit-order-btn{width:100%;background:#fff7e8;color:#93370d;border:1.5px solid #f3d9ae;border-radius:11px;padding:12px;font-weight:800;font-size:13.5px;margin-top:14px}
+  .edit-order-btn:hover{background:#ffefcf}
+  .edited-note{background:#fffaeb;border:1.5px solid #fedf89;color:#93370d;border-radius:11px;padding:10px 13px;font-size:13px;font-weight:700;margin-top:12px}
+  .edit-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .edit-fields label{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#98a2b3;display:flex;flex-direction:column;gap:6px}
+  .edit-fields label.wide{grid-column:1/-1}
+  .edit-fields select,.edit-fields input,.edit-search,.edit-custom input{border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-size:13.5px;font-weight:600;color:var(--ink);outline:none;background:#fff;width:100%;box-sizing:border-box}
+  .edit-fields select:focus,.edit-fields input:focus,.edit-search:focus,.edit-custom input:focus{border-color:var(--blue)}
+  .edit-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f4f6f9}
+  .edit-item:last-child{border-bottom:0}
+  .edit-item .nm{flex:1;min-width:0}.edit-item .nm b{font-size:14px;display:block}
+  .edit-item .nm span{font-size:12px;color:var(--muted)}
+  .edit-item .amt{font-weight:700;font-size:14px;white-space:nowrap;min-width:74px;text-align:right}
+  .edit-stepper{display:flex;align-items:center;gap:7px}
+  .edit-stepper button{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:800;color:#344054}
+  .edit-stepper b{min-width:18px;text-align:center}
+  .edit-remove{width:34px;height:34px;flex:0 0 34px;border-radius:9px;border:1.5px solid #f5c6c0;background:#fff;color:var(--red);font-size:13px}
+  .edit-hint{color:var(--muted);font-size:13px;padding:8px 2px}
+  .edit-result{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f4f6f9}
+  .edit-result .nm{flex:1;min-width:0}.edit-result .nm b{font-size:13.5px}
+  .edit-result .nm span:not(.diet){display:block;font-size:12px;color:var(--muted)}
+  .edit-add-btn{border:0;border-radius:9px;padding:9px 15px;font-weight:800;font-size:13px;background:#067647;color:#fff;white-space:nowrap}
+  .edit-add-btn:disabled{background:#eaecf0;color:#98a2b3}
+  .edit-custom{display:grid;grid-template-columns:1fr 92px 62px auto;gap:8px}
+  .edit-error{color:var(--red);font-size:13px;font-weight:700;margin-top:12px}
+  .save-edit-btn{background:#067647;color:#fff;border:0;border-radius:11px;padding:13px 20px;font-size:13.5px;font-weight:800}
+  .save-edit-btn:disabled{opacity:.6}
+  @media(max-width:560px){.edit-fields{grid-template-columns:1fr}.edit-custom{grid-template-columns:1fr 84px 56px}.edit-custom .edit-add-btn{grid-column:1/-1}.edit-item{flex-wrap:wrap}}
+
+  /* ---- iPhone-style calculator (Orders Management) ---- */
+  .om-head-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .calc-open-btn{display:inline-flex;align-items:center;gap:8px;background:#000;color:#fff;border:0;border-radius:999px;padding:11px 18px;font-weight:800;font-size:13.5px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+  .calc-open-btn .calc-ico{color:#ff9f0a;font-size:15px}
+  .calc-open-btn:hover{background:#1c1c1e}
+  .calc-back{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);z-index:120;display:flex;align-items:center;justify-content:center;padding:16px}
+  .calc-back.hidden{display:none}
+  .iphone-calc{background:#000;border-radius:38px;padding:22px 20px 26px;width:min(340px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.55);position:relative;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  .calc-close{position:absolute;top:14px;left:16px;width:32px;height:32px;border-radius:50%;border:0;background:#333;color:#fff;font-size:15px;cursor:pointer;line-height:1}
+  .calc-display{color:#fff;text-align:right;font-size:64px;font-weight:300;line-height:1.1;padding:38px 6px 14px;min-height:96px;white-space:nowrap;overflow:hidden}
+  .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .calc-key{border:0;border-radius:50%;aspect-ratio:1;font-size:27px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#333;color:#fff;padding:0;-webkit-tap-highlight-color:transparent;transition:filter .08s}
+  .calc-key:active{filter:brightness(1.7)}
+  .calc-key.fn{background:#a5a5a5;color:#000}
+  .calc-key.fn:active{filter:brightness(1.25)}
+  .calc-key.op{background:#ff9f0a;color:#fff;font-size:31px}
+  .calc-key.op.active{background:#fff;color:#ff9f0a}
+  .calc-key.zero{grid-column:span 2;border-radius:999px;aspect-ratio:auto;justify-content:flex-start;padding-left:27px}
+  @media(max-width:380px){.calc-grid{gap:9px}.calc-key{font-size:23px}.calc-display{font-size:54px}}
+  /* ---- Print bill (receipt) ---- */
+  #printArea{display:none}
+  @media print{
+    body>*{display:none!important}
+    #printArea{display:block!important;font-family:'Courier New',monospace;color:#000;width:320px;margin:0 auto;padding:10px}
+    #printArea h1{font-size:19px;text-align:center;margin:0}
+    #printArea .c{text-align:center}
+    #printArea .sep{border-top:1px dashed #000;margin:9px 0}
+    #printArea table{width:100%;border-collapse:collapse;font-size:13px}
+    #printArea td{padding:3px 0;vertical-align:top}
+    #printArea .r{text-align:right;white-space:nowrap}
+    #printArea .tot{font-size:16px;font-weight:bold}
+  }
+  @media(max-width:1080px){#posLayout{flex-direction:column}#cartPanel{width:100%;flex:none;position:static;max-height:none}.kanban{grid-template-columns:1fr}.om-stats{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:760px){
+    #app{flex-direction:column}
+    #sidebar{width:100%;flex:none;flex-direction:row;align-items:center;padding:10px 12px;overflow-x:auto;overflow-y:hidden}
+    .brand{padding:0 10px 0 0}.brand p,.menu-label,.admin-row{display:none}.brand h1{font-size:14px;white-space:nowrap}
+    .nav-item{width:auto;white-space:nowrap;padding:10px 12px;margin:0 3px}.nav-item span.lbl{display:none}
+    .side-foot{margin:0 0 0 auto;padding:0}.signout{white-space:nowrap;padding:10px 13px}
+    .page{padding:17px 15px 30px}.search{min-width:0;width:100%}
+    #posGrid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+    .modal-card{padding:20px 18px}.od-meta{grid-template-columns:1fr}
+    .om-stat{padding:14px}.om-stat b{font-size:22px}.om-select{flex:1}
+  }
+  /* ---- Rewards stamp card (Edit Rewards) ---- */
+  .rw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+  .rw-field{margin-bottom:14px}
+  .rw-field label{display:block;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .rw-field input[type=number],.rw-field input[type=text],.rw-field input[type=tel]{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;font-size:14px;outline:none;background:#fff}
+  .rw-field input:focus{border-color:var(--blue)}
+  .rw-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#faf6ec;border:1.5px solid #eee5d4;border-radius:14px;padding:14px 16px;margin-bottom:16px}
+  .rw-toggle-row b{font-size:14.5px;display:block}
+  .rw-toggle-row span{font-size:12px;color:var(--muted)}
+  .rw-switch{position:relative;width:56px;height:32px;flex:0 0 56px}
+  .rw-switch input{opacity:0;width:0;height:0;position:absolute}
+  .rw-slider{position:absolute;inset:0;background:#cfd6e0;border-radius:99px;transition:.2s;cursor:pointer}
+  .rw-slider::before{content:'';position:absolute;width:24px;height:24px;left:4px;top:4px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .rw-switch input:checked + .rw-slider{background:var(--green)}
+  .rw-switch input:checked + .rw-slider::before{transform:translateX(24px)}
+  .rw-save{width:100%;background:var(--navy);color:#fff;border:0;border-radius:12px;padding:14px;font-size:14.5px;font-weight:800}
+  .rw-save:hover{background:var(--navy2)}
+  .rw-claim{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:1.5px solid #eee5d4;border-radius:14px;padding:13px 15px;margin-bottom:10px;background:#fffdf7}
+  .rw-claim .grow{flex:1;min-width:180px}
+  .rw-claim b{font-size:14px}
+  .rw-claim span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .rw-approve{background:var(--green);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:13px}
+  .rw-reject{background:#fff;color:var(--red);border:1.5px solid #f3c6c0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:13px}
+  .rw-cust{display:flex;align-items:center;gap:10px;border-bottom:1px solid #f2ecdf;padding:10px 0;font-size:13.5px}
+  .rw-cust:last-child{border-bottom:0}
+  .rw-cust .grow{flex:1;min-width:0}
+  .rw-cust span{display:block;font-size:11.5px;color:var(--muted)}
+  .rw-stamp-btn{width:32px;height:32px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-size:16px;font-weight:800;color:var(--blue2)}
+  .rw-empty{color:var(--muted);font-size:13.5px;text-align:center;padding:20px 0}
+</style>
+</head>
+<body>
+<section id="loginView" class="hidden">
+  <div class="login-card">
+    <div class="login-logo"><i class="fa-solid fa-mug-hot"></i></div>
+    <h1>Urban Brew N Bakes</h1>
+    <p class="staff-tag">Kitchen • Staff Only</p>
+    <p class="sub" id="loginHint">Kitchen staff sign in. Customers cannot use this page.</p>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="Staff email">
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="Password">
+    <p id="loginError"></p>
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><i class="fa-solid fa-mug-hot"></i></div>
+      <div><h1>Urban Brew<br>N Bakes</h1><p>Cafe Management</p></div>
+    </div>
+    <div class="menu-label">MAIN MENU</div>
+    <button class="nav-item" data-nav="dashboard" onclick="showSection('dashboard')"><i class="fa-solid fa-table-cells-large"></i><span class="lbl">Dashboard</span></button>
+    <button class="nav-item" data-nav="pos" onclick="showSection('pos')"><i class="fa-solid fa-cart-shopping"></i><span class="lbl">POS Billing</span></button>
+    <button class="nav-item" data-nav="orders" onclick="showSection('orders')"><i class="fa-regular fa-clipboard"></i><span class="lbl">Orders</span><span class="nav-badge hidden" id="ordersBadge">0</span></button>
+    <button class="nav-item" data-nav="rewards" onclick="showSection('rewards')"><i class="fa-solid fa-gift"></i><span class="lbl">Rewards</span><span class="nav-badge hidden" id="rewardsBadge">0</span></button>
+    <button class="nav-item" data-nav="menu" onclick="showSection('menu')"><i class="fa-solid fa-utensils"></i><span class="lbl">Menu Management</span></button>
+    <button class="nav-item" data-nav="tables" onclick="showSection('tables')"><i class="fa-solid fa-border-all"></i><span class="lbl">Tables</span></button>
+    <button class="nav-item" data-nav="kitchen" onclick="showSection('kitchen')"><i class="fa-solid fa-kitchen-set"></i><span class="lbl">Kitchen Display</span><span class="nav-badge hidden" id="kitchenBadge">0</span></button>
+    <button class="nav-item" data-nav="reports" onclick="showSection('reports')"><i class="fa-solid fa-chart-column"></i><span class="lbl">Reports</span></button>
+    <button class="nav-item" data-nav="settings" onclick="showSection('settings')"><i class="fa-solid fa-gear"></i><span class="lbl">Settings</span></button>
+    <div class="side-foot">
+      <div class="admin-row"><div class="avatar">A</div><div><b>Administrator</b><span id="staffEmail">Store Owner</span></div></div>
+      <button class="signout" onclick="doLogout()"><i class="fa-solid fa-right-from-bracket"></i>&nbsp; Sign Out</button>
+    </div>
+  </aside>
+
+  <div id="main">
+    <section class="page hidden" id="page-dashboard">
+      <div class="page-head"><div><h2>Dashboard</h2><p>Today at Urban Brew N Bakes</p></div></div>
+      <div class="stat-grid" id="dashStats"></div>
+      <div class="panel"><h3>Latest Orders</h3><div id="dashOrders"></div></div>
+    </section>
+
+    <section class="page hidden" id="page-pos">
+      <div class="page-head">
+        <div><h2>POS Billing</h2><p>Tap items to bill a walk-in, takeaway or table order</p></div>
+        <input class="search" id="posSearch" type="search" placeholder="Search item…" oninput="posSearch=this.value;renderPosGrid()">
+      </div>
+      <div id="posLayout">
+        <div id="posLeft"><div class="cat-row" id="posCats"></div><div id="posGrid"></div></div>
+        <aside id="cartPanel">
+          <div class="type-row">
+            <button class="type-btn active" id="typeTakeaway" onclick="setOrderType('takeaway')">Takeaway</button>
+            <button class="type-btn" id="typeTable" onclick="setOrderType('table')">Table</button>
+          </div>
+          <select class="cart-field hidden" id="posTableSelect" onchange="posTable=this.value;renderCart()">
+            <option value="01">Table 01</option><option value="02">Table 02</option><option value="03">Table 03</option><option value="04">Table 04</option>
+            <option value="05">Table 05</option><option value="06">Table 06</option><option value="07">Table 07</option><option value="08">Table 08</option>
+          </select>
+          <input class="cart-field" id="posCustomerName" type="text" placeholder="Customer name (optional)">
+          <input class="cart-field" id="posCustomerPhone" type="tel" inputmode="numeric" placeholder="Mobile number for Rewards stamp (optional)">
+          <div id="cartBody"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-orders">
+      <div class="page-head">
+        <div><h2>Orders Management</h2><p>Manage dine-in, takeaway orders and customer payments.</p></div>
+        <div class="om-head-actions">
+          <span class="live-dot">Live Orders</span>
+          <button type="button" class="calc-open-btn" onclick="openCalculator()" aria-label="Open calculator"><i class="fa-solid fa-calculator calc-ico"></i> Calculator</button>
+        </div>
+      </div>
+      <div class="om-stats" id="omStats"></div>
+      <div class="om-toolbar">
+        <label class="om-search"><i class="fa-solid fa-magnifying-glass"></i>
+          <input id="omSearch" type="search" placeholder="Search order, token or table..." oninput="omSearch=this.value;renderOrders()">
+        </label>
+        <select class="om-select" id="omTypeFilter" onchange="omType=this.value;renderOrders()">
+          <option value="all">All Order Types</option>
+          <option value="dine-in">Dine-in</option>
+          <option value="takeaway">Takeaway</option>
+        </select>
+        <select class="om-select" id="omStatusFilter" onchange="omStatus=this.value;renderOrders()">
+          <option value="all">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="received">Received</option>
+          <option value="preparing">Preparing</option>
+          <option value="ready">Ready</option>
+          <option value="completed">Completed</option>
+          <option value="unpaid">Unpaid</option>
+        </select>
+      </div>
+      <div class="om-table-wrap">
+        <table class="om-table">
+          <thead><tr>
+            <th>Order ID</th><th>Order Type</th><th>Date</th><th>Items</th>
+            <th>Amount</th><th>Payment</th><th>Status</th><th>Action</th>
+          </tr></thead>
+          <tbody id="omBody"></tbody>
+        </table>
+        <div class="om-empty hidden" id="omEmpty"></div>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-menu">
+      <div class="page-head">
+        <div><h2>Menu Management</h2><p>Change price or mark Sold Out — customer menu updates instantly</p></div>
+        <input class="search" id="menuSearch" type="search" placeholder="Search dish…" oninput="renderMenuMgmt()">
+      </div>
+      <div class="menu-grid" id="menuGrid"></div>
+    </section>
+
+    <section class="page hidden" id="page-tables">
+      <div class="page-head"><div><h2>Tables</h2><p>Tap a table to bill an order for it</p></div></div>
+      <div class="table-grid" id="tablesGrid"></div>
+    </section>
+
+    <section class="page hidden" id="page-kitchen">
+      <div class="page-head"><div><h2>Kitchen Display</h2><p>Move each order: Received → Preparing → Ready → Completed</p></div></div>
+      <div class="kanban">
+        <div class="kcol"><h3>Received <span id="kCountReceived">0</span></h3><div id="kReceived"></div></div>
+        <div class="kcol"><h3>Preparing <span id="kCountPreparing">0</span></h3><div id="kPreparing"></div></div>
+        <div class="kcol"><h3>Ready <span id="kCountReady">0</span></h3><div id="kReady"></div></div>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-reports">
+      <div class="page-head">
+        <div><h2>Reports</h2><p>Sales from customer + POS orders</p></div>
+        <button class="btn blue" onclick="exportCsv()"><i class="fa-solid fa-download"></i>&nbsp; Export CSV</button>
+      </div>
+      <div class="stat-grid" id="reportStats"></div>
+      <div class="panel"><h3>Top Selling Items</h3><div id="topItems"></div></div>
+    </section>
+
+    <section class="page hidden" id="page-rewards">
+      <div class="page-head">
+        <div><h2>Rewards</h2><p>Digital stamp card — customers collect stamps on paid orders</p></div>
+        <input class="search" id="rwSearch" type="search" placeholder="Search customer mobile…" oninput="rwSearch=this.value;renderRewards()">
+      </div>
+      <div class="stat-grid" id="rwStats"></div>
+      <div class="rw-grid">
+        <div class="panel">
+          <h3><i class="fa-solid fa-gift"></i>&nbsp; Edit Reward Program</h3>
+          <div class="rw-toggle-row">
+            <div><b>Rewards Program</b><span id="rwEnabledLabel">Customers can collect stamps</span></div>
+            <label class="rw-switch"><input type="checkbox" id="rwEnabled" onchange="document.getElementById('rwEnabledLabel').textContent=this.checked?'Customers can collect stamps':'Rewards are OFF for customers'"><span class="rw-slider"></span></label>
+          </div>
+          <div class="rw-field"><label for="rwStampsRequired">Visits / Stamps Required</label>
+            <input type="number" id="rwStampsRequired" min="1" max="50" step="1"></div>
+          <div class="rw-field"><label for="rwExpiryDays">Reward Expiry (Days)</label>
+            <input type="number" id="rwExpiryDays" min="1" max="3650" step="1"></div>
+          <div class="rw-field"><label for="rwRewardText">Reward Description</label>
+            <input type="text" id="rwRewardText" maxlength="120" placeholder="FREE COFFEE OF YOUR CHOICE"></div>
+          <div class="rw-field"><label for="rwMinAmount">Minimum order amount for a stamp (₹)</label>
+            <input type="number" id="rwMinAmount" min="0" step="1"></div>
+          <button class="rw-save" id="rwSaveBtn" onclick="saveRewardProgram()">Save Reward Program</button>
+          <p class="fine">1 stamp is given automatically on every paid order with the customer's mobile number.</p>
+        </div>
+        <div>
+          <div class="panel">
+            <h3>Pending Claims</h3>
+            <div id="rwClaims"></div>
+          </div>
+          <div class="panel">
+            <h3>Customers &amp; Stamps</h3>
+            <div class="rw-field"><label for="rwManualPhone">Add / remove a stamp manually (verbal customer)</label>
+              <div style="display:flex;gap:8px">
+                <input type="tel" id="rwManualPhone" inputmode="numeric" placeholder="Customer mobile number" style="flex:1">
+                <button class="rw-approve" onclick="manualStamp(1)">+ Stamp</button>
+                <button class="rw-reject" onclick="manualStamp(-1)">− Stamp</button>
+              </div>
+            </div>
+            <div id="rwCustomers"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page hidden" id="page-settings">
+      <div class="page-head"><div><h2>Settings</h2><p>Kitchen / POS preferences</p></div></div>
+      <div class="panel">
+        <div class="setting-row">
+          <div><b>Tax / GST %</b><p>Added in POS billing. Keep 0 if your menu prices already include tax.</p></div>
+          <div><input type="number" id="taxInput" min="0" max="28" step="0.5"> <button class="btn" onclick="saveTax()">Save</button></div>
+        </div>
+        <div class="setting-row">
+          <div><b>New-order sound</b><p>Beep when a new customer order arrives.</p></div>
+          <button class="btn" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
+        </div>
+        <div class="setting-row"><div><b>Cafe email</b><p>urbanbrewnbakes@gmail.com</p></div></div>
+        <div class="setting-row"><div><b>Connection</b><p id="connInfo">Checking…</p></div></div>
+        <div class="setting-row" id="localTools">
+          <div><b>Saved orders</b><p>Clear orders saved in this browser.</p></div>
+          <button class="btn danger" onclick="clearSavedOrders()">Clear saved orders</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="orderModal" class="modal-back hidden" onclick="if(event.target===this)closeOrderDetails()">
+  <div class="modal-card" id="orderModalCard" role="dialog" aria-modal="true" aria-label="Order details"></div>
+</div>
+
+<div id="calcModal" class="calc-back hidden" onclick="if(event.target===this)closeCalculator()">
+  <div class="iphone-calc" role="dialog" aria-modal="true" aria-label="Calculator">
+    <button type="button" class="calc-close" onclick="closeCalculator()" aria-label="Close calculator">&times;</button>
+    <div class="calc-display" id="calcDisplay">0</div>
+    <div class="calc-grid">
+        <button type="button" class="calc-key fn" id="calcClearKey" onclick="calcClear()">AC</button>
+        <button type="button" class="calc-key fn" onclick="calcToggleSign()">+/-</button>
+        <button type="button" class="calc-key fn" onclick="calcPercent()">%</button>
+        <button type="button" class="calc-key op" id="calcOpDiv" onclick="calcOperator('/')">&divide;</button>
+        <button type="button" class="calc-key " onclick="calcDigit('7')">7</button>
+        <button type="button" class="calc-key " onclick="calcDigit('8')">8</button>
+        <button type="button" class="calc-key " onclick="calcDigit('9')">9</button>
+        <button type="button" class="calc-key op" id="calcOpMul" onclick="calcOperator('*')">&times;</button>
+        <button type="button" class="calc-key " onclick="calcDigit('4')">4</button>
+        <button type="button" class="calc-key " onclick="calcDigit('5')">5</button>
+        <button type="button" class="calc-key " onclick="calcDigit('6')">6</button>
+        <button type="button" class="calc-key op" id="calcOpSub" onclick="calcOperator('-')">&minus;</button>
+        <button type="button" class="calc-key " onclick="calcDigit('1')">1</button>
+        <button type="button" class="calc-key " onclick="calcDigit('2')">2</button>
+        <button type="button" class="calc-key " onclick="calcDigit('3')">3</button>
+        <button type="button" class="calc-key op" id="calcOpAdd" onclick="calcOperator('+')">+</button>
+        <button type="button" class="calc-key zero" onclick="calcDigit('0')">0</button>
+        <button type="button" class="calc-key " onclick="calcDecimal()">.</button>
+        <button type="button" class="calc-key op" onclick="calcEquals()">=</button>
+    </div>
+  </div>
+</div>
+<div id="printArea"></div>
+<div id="toast"></div>
+<script src="menu-data.js"></script>
+<script src="kitchen-db.js"></script>
+<script src="kitchen.js"></script>
+</body>
+</html>
